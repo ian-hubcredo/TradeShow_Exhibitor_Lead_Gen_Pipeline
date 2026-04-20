@@ -1,0 +1,1356 @@
+{
+  "name": "Agentify updated flow",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "WEB SCRAPE",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Website URL",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        1904,
+        -656
+      ],
+      "id": "480c9f89-9718-4ab9-8bb6-05a897566a62",
+      "name": "On form submission",
+      "webhookId": "<REDACTED_WEBHOOK_ID>"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\n- Using the name of the companies \"{{ $json.company_name }}\" and description of the company, search for the correct domain of the companies before returning the domain. Go through the website and verify whether it matches the description or not, and then return it as output.\n\nThe output format should be:\n{\n  \"booths\":\"{{ $json.booths }}\",\n  \"company_name\": \"{{ $json.company_name }}\",\n  \"company_domain\":\"<domain.subdomain>\"\n}",
+        "hasOutputParser": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        2640,
+        -192
+      ],
+      "id": "26adac4f-0c23-4559-9e48-eafdd0a45816",
+      "name": "AI Agent",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "options": {
+          "responseFormat": "json_object"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2560,
+        0
+      ],
+      "id": "84657702-1b66-4525-b295-5e94e1c80b9e",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "<REDACTED_CREDENTIAL_ID>", "name": "<REDACTED_CREDENTIAL_NAME>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"company_name\": \"\",\n  \"booth\": \"\",\n  \"company_domain\": \"builtrobotics.com\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2864,
+        0
+      ],
+      "id": "523a1c55-3f65-4c2f-b531-f52a93f05a76",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5728,
+        -688
+      ],
+      "id": "1970a876-ca6d-4151-8e66-36918d7911c0",
+      "name": "Wait1",
+      "webhookId": "<REDACTED_WEBHOOK_ID>"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/<REDACTED_ACTOR_ID>/run-sync-get-dataset-items?token=<APIFY_API_TOKEN>",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer <APIFY_API_TOKEN>"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"include_email\": true,\n  \"url\": \"https://app.apollo.io/#/people?page=1&personTitles[]=vp%20sales&personTitles[]=director&personTitles[]=marketing&personTitles[]=ceo%20and%20founder&organizationIds[]=<REDACTED_ORG_ID>&prospectedByCurrentTeam[]=no&sortByField=%5Bnone%5D&sortAscending=false\"\n}\n\n",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3728,
+        -672
+      ],
+      "id": "89bec95e-4b13-45a0-b5f1-58b38cbecb5c",
+      "name": "Scrapping Data from Apollo"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const person = item.json;\n  return {\n    json: {\n      name: `${person.first_name ?? \"\"} ${person.last_name ?? \"\"}`.trim() || \"N/A\",\n      email: person.email ?? \"N/A\", \n      company: person.organization_name ?? \"N/A\",\n      company_linkedIn: $input.first().json.organization.linkedin_url ?? \"N/A\", // Fixed typo\n      linkedin: person.linkedin_url ?? \"N/A\",\n      location: `${person.city ?? \"\"}, ${person.state ?? \"\"}`.trim() || \"N/A\",\n      title: person.title ?? \"N/A\"\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3984,
+        -672
+      ],
+      "id": "b2ee9eae-2d08-4bfc-b2ae-bf4eef1621bc",
+      "name": "Cleaning the Data"
+    },
+    {
+      "parameters": {
+        "url": "={{ \"https://emailverifier.reoon.com/api/v1/verify?email=\" + $json.email + \"&key=<REOON_API_KEY>\" }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5968,
+        -688
+      ],
+      "id": "d3b39d15-fbd3-45e1-bdd9-cf4931a74b0d",
+      "name": "Email Verification"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $node[\"Create spreadsheet\"].json[\"spreadsheetId\"] }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/<REDACTED_SHEET_ID>/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email": "={{ $json.email }}"
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company_linkedIn",
+              "displayName": "company_linkedIn",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "linkedin",
+              "displayName": "linkedin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "location",
+              "displayName": "location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company_name",
+              "displayName": "company_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company_website",
+              "displayName": "company_website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "booths",
+              "displayName": "booths",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        6384,
+        -688
+      ],
+      "id": "ecaab222-8ae5-46a7-becc-fdf40ce40f77",
+      "name": "updating email status",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "<REDACTED_CREDENTIAL_ID>", "name": "<REDACTED_CREDENTIAL_NAME>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "spreadsheet",
+        "title": "=Apollo_Data_{{ $now.format(\"D\") }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        4576,
+        -672
+      ],
+      "id": "52bfecd8-c72c-4a70-af00-00b5d6b0d767",
+      "name": "Create spreadsheet",
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "<REDACTED_CREDENTIAL_ID>", "name": "<REDACTED_CREDENTIAL_NAME>"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        4880,
+        -688
+      ],
+      "id": "5d503170-e6e2-4976-a68c-64c4c84f33af",
+      "name": "Merge"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5056,
+        -688
+      ],
+      "id": "11b0a90d-b9ab-47eb-8931-e5b8891702c4",
+      "name": "Wait2",
+      "webhookId": "<REDACTED_WEBHOOK_ID>"
+    },
+    {
+      "parameters": {
+        "amount": 2
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4352,
+        -400
+      ],
+      "id": "d42742d9-f269-4b24-acfd-d8d984f7d035",
+      "name": "Wait3",
+      "webhookId": "<REDACTED_WEBHOOK_ID>"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $node[\"Create spreadsheet\"].json[\"spreadsheetId\"] }}\n",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "linkedin",
+              "displayName": "linkedin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "location",
+              "displayName": "location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "spreadsheetId",
+              "displayName": "spreadsheetId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "properties",
+              "displayName": "properties",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sheets",
+              "displayName": "sheets",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "spreadsheetUrl",
+              "displayName": "spreadsheetUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        5504,
+        -688
+      ],
+      "id": "afe4002b-3cc7-49e0-aebc-ea44ac3a4387",
+      "name": "Append or update row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "<REDACTED_CREDENTIAL_ID>", "name": "<REDACTED_CREDENTIAL_NAME>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Filter all input items that do NOT have \"spreadsheetId\" in their json\nconst cleaned = items.filter(item => !item.json?.spreadsheetId);\nreturn cleaned;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5280,
+        -688
+      ],
+      "id": "7271375d-d401-4e9f-844b-ea46efe10f5c",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "url": "https://api.apollo.io/api/v1/organizations/enrich",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "domain",
+              "value": "={{ $json.company_website }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3184,
+        -656
+      ],
+      "id": "28c89a0f-4e2b-4024-9c97-66928456fd16",
+      "name": "Organization Enrich",
+      "retryOnFail": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "<REDACTED_CREDENTIAL_ID>", "name": "<REDACTED_CREDENTIAL_NAME>"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/<REDACTED_ACTOR_ID>/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer <APIFY_API_TOKEN>"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"output_type\": \"basic\",\n  \"result_limit\": 20,\n  \"start_url\": \"{{ $json[\"Website URL\"] }}\"\n} ",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2112,
+        -656
+      ],
+      "id": "a39f9395-48bc-4181-80bc-e24ed07b7155",
+      "name": "Apify-map-you-show"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst updatedItems = items.map((item) => {\n  const { company_name, company_website, booths } = item.json;\n  \n  // Handle null/undefined website values\n  if (!company_website) {\n    return { \n      company_name, \n      company_website: \"\", \n      booths \n    };\n  }\n  \n  // Extract clean domain name by removing protocol, www, and any trailing paths\n  let cleanDomain = company_website;\n  \n  // Remove protocol (http:// or https://)\n  cleanDomain = cleanDomain.replace(/^https?:\\/\\//, '');\n  \n  // Remove www.\n  cleanDomain = cleanDomain.replace(/^www\\./, '');\n  \n  // Remove any trailing slash and paths\n  cleanDomain = cleanDomain.split('/')[0];\n  \n  // Remove any query parameters or fragments\n  cleanDomain = cleanDomain.split('?')[0].split('#')[0];\n  \n  return { \n    company_name, \n    company_website: cleanDomain, \n    booths \n  };\n});\n\nreturn updatedItems;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2320,
+        -656
+      ],
+      "id": "e42e0390-c26f-4608-acf6-5a25f4f1d50a",
+      "name": "Code2"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "01e146e1-44b4-46df-9e47-56672481b996",
+              "leftValue": "={{ $json.company_website }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "129937a1-6174-47ea-923d-4c1e09955ade",
+              "leftValue": "",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2528,
+        -656
+      ],
+      "id": "ab946d23-f0d2-4073-8276-9b5d2c7a2748",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Company ICP Filter for N8N Code Node\n// Filters B2B tech companies based on size, location, industry, and keywords\n\nconst inputData = $input.all();\n\n// Filter configuration\nconst FILTERS = {\n  minEmployees: 50,\n  country: \"United States\",\n  \n  // Industries to INCLUDE (case-insensitive partial matches)\n  includeIndustries: [\n    \"information technology\",\n    \"computer software\", \n    \"software\",\n    \"technology\",\n    \"saas\",\n    \"cybersecurity\",\n    \"cloud computing\",\n    \"it services\",\n    \"computer hardware\",\n    \"data analytics\",\n    \"artificial intelligence\",\n    \"machine learning\",\n    \"fintech\",\n    \"edtech\",\n    \"healthtech\"\n  ],\n  \n  // Industries to EXCLUDE (case-insensitive partial matches)\n  excludeIndustries: [\n    \"marketing services\",\n    \"advertising\",\n    \"marketing agency\",\n    \"digital marketing\",\n    \"public relations\",\n    \"media services\",\n    \"marketing consultancy\",\n    \"adtech\",\n    \"advertising agency\"\n  ],\n  \n  // Keywords to INCLUDE (must have at least one)\n  includeKeywords: [\n    \"b2b\",\n    \"software\",\n    \"saas\",\n    \"technology\",\n    \"cloud\",\n    \"artificial intelligence\",\n    \"machine learning\",\n    \"enterprise software\",\n    \"business intelligence\",\n    \"data analytics\",\n    \"cybersecurity\",\n    \"it services\",\n    \"platform\",\n    \"api\"\n  ],\n  \n  // Keywords to EXCLUDE (if any found, exclude company)\n  excludeKeywords: [\n    \"marketing services\",\n    \"advertising agency\",\n    \"marketing consultancy\",\n    \"adtech\",\n    \"digital marketing agency\",\n    \"marketing automation agency\",\n    \"advertising technology agency\",\n    \"marketing consultant\"\n  ]\n};\n\nfunction filterCompanies(companies) {\n  return companies.filter(item => {\n    // Handle different data structures\n    const org = item.organization || item.json?.organization || item;\n    \n    // Skip if no organization data found\n    if (!org) {\n      console.log('No organization data found for item:', JSON.stringify(item).substring(0, 100));\n      return false;\n    }\n    \n    // 1. Employee size filter\n    if (!org.estimated_num_employees || org.estimated_num_employees < FILTERS.minEmployees) {\n      return false;\n    }\n    \n    // 2. Location filter\n    if (org.country !== FILTERS.country) {\n      return false;\n    }\n    \n    // 3. Industry filter\n    const industry = (org.industry || '').toLowerCase();\n    const industries = (org.industries || []).map(i => i.toLowerCase());\n    const allIndustries = [industry, ...industries].join(' ');\n    \n    // Check if industry should be excluded\n    const hasExcludedIndustry = FILTERS.excludeIndustries.some(excludeInd => \n      allIndustries.includes(excludeInd.toLowerCase())\n    );\n    if (hasExcludedIndustry) {\n      return false;\n    }\n    \n    // Check if industry is included (or if no specific industry match, rely on keywords)\n    const hasIncludedIndustry = FILTERS.includeIndustries.some(includeInd => \n      allIndustries.includes(includeInd.toLowerCase())\n    );\n    \n    // 4. Keywords filter\n    const keywords = (org.keywords || []).map(k => k.toLowerCase()).join(' ');\n    \n    // Check for excluded keywords\n    const hasExcludedKeywords = FILTERS.excludeKeywords.some(excludeKey => \n      keywords.includes(excludeKey.toLowerCase())\n    );\n    if (hasExcludedKeywords) {\n      return false;\n    }\n    \n    // Check for included keywords\n    const hasIncludedKeywords = FILTERS.includeKeywords.some(includeKey => \n      keywords.includes(includeKey.toLowerCase())\n    );\n    \n    // Company passes if it has included industry OR included keywords\n    return hasIncludedIndustry || hasIncludedKeywords;\n  });\n}\n\nfunction formatOutput(companies) {\n  return companies.map(item => {\n    // Handle different data structures\n    const org = item.organization || item.json?.organization || item;\n    \n    return {\n      organization_name: org.name || 'N/A',\n      organization_id: org.id || 'N/A',\n      domain: org.primary_domain || 'N/A',\n      website: org.website_url || 'N/A',\n      industry: org.industry || 'N/A',\n      employee_size: org.estimated_num_employees || 0,\n      location: `${org.city || 'N/A'}, ${org.state || 'N/A'}, ${org.country || 'N/A'}`,\n      revenue: org.annual_revenue_printed || org.organization_revenue_printed || 'N/A',\n      founded_year: org.founded_year || 'N/A',\n      keywords_sample: (org.keywords || []).slice(0, 5).join(', ') || 'N/A'\n    };\n  });\n}\n\ntry {\n  // Debug: Log the structure of the first item\n  if (inputData.length > 0) {\n    console.log('First item structure:', JSON.stringify(inputData[0], null, 2).substring(0, 500));\n  }\n  \n  // Filter companies based on ICP criteria\n  const filteredCompanies = filterCompanies(inputData);\n  \n  // Format output\n  const outputData = formatOutput(filteredCompanies);\n  \n  // Log filtering results\n  console.log(`Input companies: ${inputData.length}`);\n  console.log(`Filtered companies: ${outputData.length}`);\n  console.log(`Filter rate: ${inputData.length > 0 ? ((outputData.length / inputData.length) * 100).toFixed(1) : 0}%`);\n  \n  // Return filtered and formatted data\n  return outputData.map(company => ({ json: company }));\n  \n} catch (error) {\n  console.error('Error filtering companies:', error);\n  console.error('Error details:', error.message);\n  if (inputData.length > 0) {\n    console.error('Sample data structure:', JSON.stringify(inputData[0], null, 2).substring(0, 300));\n  }\n  throw error;\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        -672
+      ],
+      "id": "9db98fc4-95e6-441b-9b35-bc9c0497c9a8",
+      "name": "ICP Filtering",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "maxItems": 2
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        3376,
+        -672
+      ],
+      "id": "4714c044-cbc0-4bdb-91cc-87e498843c65",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "advanced": true,
+        "mergeByFields": {
+          "values": [
+            {
+              "field1": "company",
+              "field2": "company_name"
+            }
+          ]
+        },
+        "joinMode": "enrichInput1",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        4128,
+        -400
+      ],
+      "id": "7a32359d-e5e0-426e-a93a-d8416caa22bc",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "instructions": "output the email and status only if status is valid",
+        "codeGeneratedForPrompt": "output the email and status only if status is valid",
+        "jsCode": "const items = $input.all();\nconst validItems = items\n  .filter((item) => item?.json?.status === \"valid\")\n  .map((item) => {\n    return { email: item?.json?.email, status: item?.json?.status };\n  });\nreturn validItems;\n"
+      },
+      "type": "n8n-nodes-base.aiTransform",
+      "typeVersion": 1,
+      "position": [
+        6176,
+        -688
+      ],
+      "id": "d6c7403f-149f-4442-90fc-885ede8647c8",
+      "name": "AI Transform"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "email",
+        "joinMode": "enrichInput2",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        6608,
+        -448
+      ],
+      "id": "d03bf069-6a3a-4037-ad3f-a9d39657ddc3",
+      "name": "Merge2"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2960,
+        -656
+      ],
+      "id": "1826fb68-c082-4a88-a715-c7db7431a67a",
+      "name": "Merge3"
+    },
+    {
+      "parameters": {
+        "instructions": "remove the list and give outputs in seperate fields",
+        "codeGeneratedForPrompt": "remove the list and give outputs in seperate fields",
+        "jsCode": "const items = $input.all();\nconst updatedItems = items.map((item) => {\n  const output = item?.json?.output;\n  return { ...output };\n});\nreturn updatedItems;\n"
+      },
+      "type": "n8n-nodes-base.aiTransform",
+      "typeVersion": 1,
+      "position": [
+        2864,
+        -384
+      ],
+      "id": "481adbf0-ea01-4fb3-b8fb-c2879189ae49",
+      "name": "AI Transform1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.clay.com/v3/sources/webhook/pull-in-data-from-a-webhook-<CLAY_WEBHOOK_ID>",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "Name",
+              "value": "={{ $json.name }}"
+            },
+            {
+              "name": "Title",
+              "value": "={{ $json.title }}"
+            },
+            {
+              "name": "Company name",
+              "value": "={{ $json.company }}"
+            },
+            {
+              "name": "Email",
+              "value": "={{ $json.email }}"
+            },
+            {
+              "name": "LinkedIn",
+              "value": "={{ $json.linkedin }}"
+            },
+            {
+              "name": "Company Website",
+              "value": "={{ $json.company_website }}"
+            },
+            {
+              "name": "Company LinkedIn",
+              "value": "={{ $json.company_linkedIn }}"
+            },
+            {
+              "name": "Booths",
+              "value": "={{ $json.booths }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6816,
+        -448
+      ],
+      "id": "5adc397c-8cd9-457d-a401-f08e1a8c3634",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "maxItems": 3
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        3056,
+        -928
+      ],
+      "id": "37bc363c-ee29-4568-92df-e3eeb078e06d",
+      "name": "Limit1"
+    },
+    {
+      "parameters": {
+        "content": "## need to fetch the company linkedin from orgnization enrichment",
+        "height": 176,
+        "width": 416
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        5408,
+        304
+      ],
+      "typeVersion": 1,
+      "id": "4064ba52-2471-4d86-bdaf-61b59b349642",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5088,
+        448
+      ],
+      "id": "9735f9ed-db74-4513-9e31-de1adb1b866f",
+      "name": "10 Seconds",
+      "webhookId": "<REDACTED_WEBHOOK_ID>"
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4496,
+        176
+      ],
+      "id": "48d97615-ba30-4ea7-9585-f42d463587ac",
+      "name": "30 Secs",
+      "webhookId": "<REDACTED_WEBHOOK_ID>"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.firecrawl.dev/v1/extract/{{ $('Extract').item.json.id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer <FIRECRAWL_API_KEY>"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4720,
+        176
+      ],
+      "id": "0a3b05de-689e-45da-a060-c5293c753384",
+      "name": "Get Results"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ff812e47-d747-4f1a-8fa8-9f3d40ec2acd",
+              "leftValue": "={{ $json.data }}",
+              "rightValue": "",
+              "operator": {
+                "type": "array",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4944,
+        160
+      ],
+      "id": "72ef218a-f374-4eb6-ad90-7b740b2b3d61",
+      "name": "If",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.firecrawl.dev/v1/extract",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer <FIRECRAWL_API_KEY>"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"urls\": [\"{{ $json['Website URL'] }}\"],\n  \"prompt\": \"Extract the logo link of the event, event location, event date, exhibitors' names, booth numbers, and descriptions of the exhibitors.\",\n  \"schema\": {\n  \"type\": \"object\",\n  \"properties\": {\n    \"event\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"logo_link\": {\n          \"type\": \"string\"\n        },\n        \"location\": {\n          \"type\": \"string\"\n        },\n        \"date\": {\n          \"type\": \"string\"\n        },\n        \"exhibitors\": {\n          \"type\": \"array\",\n          \"items\": {\n            \"type\": \"object\",\n            \"properties\": {\n              \"name\": {\n                \"type\": \"string\"\n              },\n              \"booth_number\": {\n                \"type\": \"string\"\n              },\n              \"description\": {\n                \"type\": \"string\"\n              }\n            },\n            \"required\": [\n              \"name\"\n            ]\n          }\n        }\n      },\n      \"required\": [\n        \"logo_link\",\n        \"location\",\n        \"date\",\n        \"exhibitors\"\n      ]\n    }\n  },\n  \"required\": [\n    \"event\"\n  ]\n},\n  \"scrapeOptions\": {\n    \"onlyMainContent\": true,\n    \"timeout\": 30000,\n    \"waitFor\": 3000\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4336,
+        304
+      ],
+      "id": "20393c6f-5c91-4d33-8e8b-1d1975e17e64",
+      "name": "Extract"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        1968,
+        -1040
+      ],
+      "id": "9659fb53-986b-445e-89c0-b47bd7482f8d",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "Run actor and get dataset",
+        "actorSource": "store",
+        "actorId": {
+          "__rl": true,
+          "value": "ZF10OciYUgsj6Xlai",
+          "mode": "list",
+          "cachedResultName": "Map Your Show Exhibitor List Scraper (skython/map-your-show-exhibitor-list-scraper)",
+          "cachedResultUrl": "https://console.apify.com/actors/ZF10OciYUgsj6Xlai/input"
+        },
+        "customBody": "={\n  \"output_type\": \"compact\",\n  \"result_limit\": 1150,\n  \"start_url\": \"https://aapex2025.mapyourshow.com/8_0/explore/exhibitor-gallery.cfm?featured=false\"\n}",
+        "authentication": "apifyOAuth2Api"
+      },
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [
+        2176,
+        -1040
+      ],
+      "id": "b7c8d467-c84d-4c43-b93c-520e7a924b2e",
+      "name": "Run an Actor and get dataset",
+      "credentials": {
+        "apifyOAuth2Api": {
+          "id": "<REDACTED_CREDENTIAL_ID>", "name": "<REDACTED_CREDENTIAL_NAME>"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Apify-map-you-show",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "AI Transform1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait1": {
+      "main": [
+        [
+          {
+            "node": "Email Verification",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Scrapping Data from Apollo": {
+      "main": [
+        [
+          {
+            "node": "Cleaning the Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cleaning the Data": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Verification": {
+      "main": [
+        [
+          {
+            "node": "AI Transform",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create spreadsheet": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Wait2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait2": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait3": {
+      "main": [
+        [
+          {
+            "node": "Create spreadsheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "updating email status": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Organization Enrich": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify-map-you-show": {
+      "main": [
+        [
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code2": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Merge3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ICP Filtering": {
+      "main": [
+        [
+          {
+            "node": "Scrapping Data from Apollo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "ICP Filtering",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Wait3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Transform": {
+      "main": [
+        [
+          {
+            "node": "updating email status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Transform1": {
+      "main": [
+        [
+          {
+            "node": "Merge3",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge2": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge3": {
+      "main": [
+        [
+          {
+            "node": "Limit1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit1": {
+      "main": [
+        [
+          {
+            "node": "Organization Enrich",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "30 Secs": {
+      "main": [
+        [
+          {
+            "node": "Get Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Results": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "10 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract": {
+      "main": [
+        [
+          {
+            "node": "30 Secs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Run an Actor and get dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "pinData": {},
+  "triggerCount": 1,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
